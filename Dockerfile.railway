@@ -1,4 +1,23 @@
 # Railway: the same image as Dockerfile, without the VOLUME line (Railway refuses it; its own volume is mounted at /data).
-1 matches in 1 files:
+FROM python:3.11-slim
 
-Dockerfile:21:VOLUME /data
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates bzip2 fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
+ && rm -rf /var/lib/apt/lists/*
+# yt-dlp needs a JavaScript runtime for YouTube
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY studio studio
+COPY web web
+
+ENV PEAKCUT_DATA=/data \
+    PEAKCUT_HOST=0.0.0.0 \
+    PEAKCUT_PORT=8765 \
+    PEAKCUT_TRUST_PROXY=1 \
+    PYTHONUNBUFFERED=1
+EXPOSE 8765
+# the first start downloads the speech model into /data/models by itself (about 480 MB)
+CMD ["python", "-m", "studio.server"]
