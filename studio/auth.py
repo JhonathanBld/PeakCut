@@ -185,6 +185,9 @@ def _create(email: str, name: str, password_hash=None, google_sub=None):
     email = email.strip().lower()
     if not EMAIL_RE.match(email):
         raise AuthError("Enter a valid email address.")
+    allowed = config.SIGNUP_EMAILS
+    if allowed and email not in allowed and ("@" + email.rsplit("@", 1)[-1]) not in allowed:
+        raise AuthError("Sign-ups are closed on this server.")
     uid = "u_" + secrets.token_hex(8)
     with db.engine.begin() as c:
         if c.execute(sa.select(db.users.c.id).where(db.users.c.email == email)).first():
