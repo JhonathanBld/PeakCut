@@ -1,0 +1,4 @@
+# Railway: the same image as Dockerfile, without the VOLUME line (Railway refuses it; its own volume is mounted at /data).
+1 matches in 1 files:
+
+Dockerfile:21:VOLUME /data
