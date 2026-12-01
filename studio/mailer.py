@@ -22,13 +22,20 @@ def ready() -> bool:
 
 
 LOGO = config.ROOT / "web" / "brand" / "logo-email.png"   # PNG: email apps don't show SVG
+if config.BRAND_DIR and (config.BRAND_DIR / "logo-email.png").is_file():
+    LOGO = config.BRAND_DIR / "logo-email.png"           # a copy run under its own name and logo
 LOGO_CID = "peakcut-logo"
+
+
+def _b(text: str) -> str:
+    """The product's name as this copy calls itself (PEAKCUT_BRAND_NAME)."""
+    return text.replace("PeakCut", config.BRAND_NAME) if config.BRAND_NAME else text
 
 
 def _html(title: str, intro: str, button: str, link: str, outro: str, logo_src: str = "cid:" + LOGO_CID) -> str:
     """The branded email: logo, a white card with the message and one big button, and a quiet footer.
     Tables and inline styles only, because that is what every email app renders the same way."""
-    e = html.escape
+    e = lambda s: html.escape(_b(s))
     site = config.PUBLIC_URL
     font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
     return f"""<!doctype html>
@@ -57,7 +64,7 @@ def _html(title: str, intro: str, button: str, link: str, outro: str, logo_src: 
       <a href="{e(site)}" style="color:#7A6A60;text-decoration:underline">PeakCut</a> &nbsp;·&nbsp;
       <a href="{e(site)}/privacy" style="color:#7A6A60;text-decoration:underline">Privacy</a> &nbsp;·&nbsp;
       <a href="{e(site)}/terms" style="color:#7A6A60;text-decoration:underline">Terms</a></td></tr>
-  </table></td></tr></table></body></html>"""
+  </table></td></tr></table></body></html>""".replace("PeakCut", config.BRAND_NAME or "PeakCut")
 
 
 def preview(title="Confirm your email", intro="Thanks for joining PeakCut. Confirm this is your email address to start clipping.",
@@ -81,11 +88,11 @@ def send(to: str, subject: str, title: str, intro: str, button: str, link: str, 
         return False
     msg = EmailMessage()
     name, addr = parseaddr(config.MAIL_FROM)
-    msg["From"] = formataddr((name or "PeakCut", addr))
+    msg["From"] = formataddr((name or _b("PeakCut"), addr))
     msg["To"] = to
-    msg["Subject"] = subject
+    msg["Subject"] = _b(subject)
     msg["Message-ID"] = make_msgid(domain=addr.split("@")[-1] if "@" in addr else None)
-    msg.set_content(f"{title}\n\n{intro}\n\n{button}: {link}\n\n{outro}\n")
+    msg.set_content(_b(f"{title}\n\n{intro}\n\n{button}: {link}\n\n{outro}\n"))
     msg.add_alternative(_html(title, intro, button, link, outro), subtype="html")
     if LOGO.is_file():   # the logo travels inside the email, so it shows without loading anything from the web
         msg.get_payload()[1].add_related(LOGO.read_bytes(), maintype="image", subtype="png", cid=f"<{LOGO_CID}>",

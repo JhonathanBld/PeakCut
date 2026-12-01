@@ -176,6 +176,11 @@ ACCOUNTS = env("PEAKCUT_ACCOUNTS", "0") == "1"
 # Who may create an account (email or Google): a comma-separated list of email addresses, or "@domain.com" for a
 # whole domain. Empty: anyone may sign up. On a private server set it, or strangers can use your AI key.
 SIGNUP_EMAILS = tuple(s.strip().lower() for s in env("PEAKCUT_SIGNUP_EMAILS", "").split(",") if s.strip())
+# A copy run under its own name and logo (the PeakCut name and logo are not yours to use: see TRADEMARKS.md).
+# PEAKCUT_BRAND_NAME replaces "PeakCut" in every page and email; PEAKCUT_BRAND_DIR is a folder (relative to the
+# project or absolute) with your own logo.svg, logo-light.svg, favicon.svg and logo-email.png, used before web/brand.
+BRAND_NAME = (lambda n: n if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .\-]{0,39}", n) else "")(env("PEAKCUT_BRAND_NAME", "").strip())
+BRAND_DIR = (lambda d: (Path(d) if Path(d).is_absolute() else ROOT / d) if d else None)(env("PEAKCUT_BRAND_DIR", "").strip())
 # Site-ownership files a platform asks to find at the root of the site (TikTok, Google, ...):
 # "name.txt=what the file says" pairs separated by ";". Only plain .txt names; each is served at /name.txt.
 VERIFY_FILES = {k.strip(): v.strip() for k, _, v in (p.partition("=") for p in env("PEAKCUT_VERIFY_FILES", "").split(";"))

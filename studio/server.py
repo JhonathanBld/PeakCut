@@ -255,6 +255,43 @@ class Gate:
 app.add_middleware(Gate)
 
 
+class Rebrand:
+    """A copy run under its own name (PEAKCUT_BRAND_NAME): the pages and scripts say that name instead of PeakCut.
+    Done as the page leaves, so the page files stay as they are and updates from PeakCut merge cleanly. Sits inside
+    Compress, so it always sees the plain text."""
+    KINDS = (b"text/html", b"text/javascript", b"application/javascript")
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not config.BRAND_NAME:
+            return await self.app(scope, receive, send)
+        name = config.BRAND_NAME.encode()
+        start, parts = None, []
+
+        async def swap(msg):
+            nonlocal start
+            if msg["type"] == "http.response.start":
+                kind = dict(msg.get("headers") or []).get(b"content-type", b"")
+                if kind.startswith(self.KINDS):
+                    start = msg                      # held back until the whole body is here and changed
+                    return
+                return await send(msg)
+            if start is None or msg["type"] != "http.response.body":
+                return await send(msg)
+            parts.append(msg.get("body", b""))
+            if not msg.get("more_body"):
+                body = b"".join(parts).replace(b"PeakCut", name)
+                headers = [(k, v) for k, v in start["headers"] if k.lower() not in (b"content-length", b"etag")]
+                await send({**start, "headers": headers + [(b"content-length", str(len(body)).encode())]})
+                await send({"type": "http.response.body", "body": body, "more_body": False})
+        await self.app(scope, receive, swap)
+
+
+app.add_middleware(Rebrand)
+
+
 class Compress:
     """gzip for text responses. Videos and images are already compressed and need byte ranges, so they pass through."""
     def __init__(self, app):
@@ -605,6 +642,9 @@ def healthz(request: Request):
 
 @app.get("/brand/{name}")
 def brand(name: str):
+    own = config.BRAND_DIR and (config.BRAND_DIR / name)
+    if own and re.fullmatch(r"[\w\-]+\.(svg|png|ico|webp|jpg|mp4)", name) and own.is_file():
+        return FileResponse(own, headers={"Cache-Control": "public, max-age=3600"})
     if not re.fullmatch(r"[\w\-]+\.(svg|png|ico|webp|jpg|mp4)", name) or not (WEB / "brand" / name).is_file():
         raise HTTPException(404)
     return FileResponse(WEB / "brand" / name, headers={"Cache-Control": "public, max-age=604800, stale-while-revalidate=86400"})
