@@ -211,13 +211,40 @@ MAX_UPLOAD_MB = int(_limit("PEAKCUT_MAX_UPLOAD_MB"))              # the largest 
 # A big file is sent in pieces of this size and joined here, because web servers and CDNs in front of the app
 # refuse very large single requests (Cloudflare stops at 100 MB).
 UPLOAD_PART_MB = max(5, int(env("PEAKCUT_UPLOAD_PART_MB", "40")))
+
+
+def _cpus() -> int:
+    """The processors this copy may really use. In a container (Railway, Docker with --cpus) the machine can have
+    many more than the container is given: counting the machine's started a speech model and an ffmpeg thread per
+    core it could not use, until the container ran out of threads and stopped. PEAKCUT_CPUS sets it by hand."""
+    if env("PEAKCUT_CPUS"):
+        return max(1, int(float(env("PEAKCUT_CPUS"))))
+    n = os.cpu_count() or 4
+    try:
+        n = min(n, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        pass
+    for f, read in (("/sys/fs/cgroup/cpu.max", lambda s: s.split()),                  # cgroup v2: "quota period"
+                    ("/sys/fs/cgroup/cpu/cpu.cfs_quota_us", lambda s: [s.strip(), "100000"])):   # cgroup v1
+        try:
+            quota, period = read(Path(f).read_text())[:2]
+            if f.endswith("cfs_quota_us"):
+                period = Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text().strip()
+            if quota not in ("max", "-1") and int(period) > 0:
+                return max(1, min(n, -(-int(quota) // int(period))))
+        except (OSError, ValueError):
+            continue
+    return n
+
+
+CPUS = _cpus()
 # The most videos that may ever run at once. How many actually run is decided by how busy the machine is (load.py).
-JOB_WORKERS = int(env("PEAKCUT_JOB_WORKERS") or max(2, os.cpu_count() or 4))
+JOB_WORKERS = int(env("PEAKCUT_JOB_WORKERS") or max(2, CPUS))
 MAX_ACTIVE_JOBS_PER_USER = int(_limit("PEAKCUT_MAX_JOBS_PER_USER", "5"))    # videos sent and worked on at once
-MAX_LIVE_TOTAL = int(env("PEAKCUT_MAX_LIVE") or max(4, 2 * (os.cpu_count() or 4)))   # ceiling; real load decides below it
+MAX_LIVE_TOTAL = int(env("PEAKCUT_MAX_LIVE") or max(4, 2 * CPUS))   # ceiling; real load decides below it
 MAX_LIVE_PER_USER = int(_limit("PEAKCUT_MAX_LIVE_PER_USER"))     # streams one person records at once
 # live clips are made by this many workers at once (one for everybody let clips wait past the buffer)
-LIVE_RENDER_WORKERS = int(env("PEAKCUT_LIVE_RENDER_WORKERS") or max(2, min(4, (os.cpu_count() or 4) // 4)))
+LIVE_RENDER_WORKERS = int(env("PEAKCUT_LIVE_RENDER_WORKERS") or max(2, min(4, CPUS // 4)))
 MAX_VIDEO_HOURS = _limit("PEAKCUT_MAX_VIDEO_HOURS")              # longest video (or chosen part of one) that is processed
 MAX_LIVE_HOURS = _limit("PEAKCUT_MAX_LIVE_HOURS")                # a recording stops by itself after this long
 MAX_USER_GB = _limit("PEAKCUT_MAX_USER_GB")                      # disk space one account may fill

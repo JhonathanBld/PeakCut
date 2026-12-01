@@ -769,7 +769,9 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
     for k, v in (meta or {}).items():
         if v:
             base += ["-metadata", f"{k}={v}"]
-    base += ["-movflags", "+faststart", "-pix_fmt"]
+    # several clips are drawn at once: each takes a few cores, not a thread for every core in the machine
+    base += ["-threads", str(max(2, min(8, config.CPUS // 2))), "-filter_complex_threads", "2",
+             "-movflags", "+faststart", "-pix_fmt"]
     encoders = []
     if _qsv_ok is not False:
         encoders.append(("qsv", ["nv12", "-c:v", "h264_qsv", "-global_quality", "23", "-preset", "fast"]))

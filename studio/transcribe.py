@@ -13,14 +13,14 @@ import time
 
 import numpy as np
 
-from . import fetch_model
+from . import config, fetch_model
 
 _lock = threading.Lock()
 
 # Several copies of the speech model, each on a few cores, instead of one copy on all of them: one copy cannot keep
 # a big machine busy, and several videos transcribing at once would queue behind each other inside it. On a small
 # machine (under 8 cores) this is still a single copy, as before.
-_CPUS = os.cpu_count() or 4
+_CPUS = config.CPUS
 PROVIDER = os.environ.get("PEAKCUT_ASR_PROVIDER", "cpu").strip().lower() or "cpu"      # "cuda" on a graphics card
 THREADS = int(os.environ.get("PEAKCUT_ASR_THREADS") or (4 if _CPUS >= 8 else max(2, _CPUS - 2)))
 # With a graphics-card machine (PEAKCUT_ASR_URL), this machine's processors only stand in while it is away: one

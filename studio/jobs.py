@@ -1321,7 +1321,7 @@ def _run_job(job):
         if clip["status"] != "error":
             render_one(job, clip, words_now)
 
-    cpus = os.cpu_count() or 4
+    cpus = config.CPUS
     # clips are made side by side: most of a clip's time is waiting (its piece downloading, the AI listening), not CPU.
     renders = ThreadPoolExecutor(max(2, min(6, cpus // 3)))
     futures = []
