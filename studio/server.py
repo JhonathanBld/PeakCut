@@ -154,7 +154,7 @@ class Gate:
                         raise HTTPException(413, "That request is too large.")
                 return m
 
-        is_open = path in PAGES or any(path.startswith(p) for p in OPEN)
+        is_open = path in PAGES or any(path.startswith(p) for p in OPEN) or path[1:] in config.VERIFY_FILES
         admin_area = path == "/admin" or path.startswith(("/admin/", "/api/admin/"))
         if config.ACCOUNTS:
             cookie = req.cookies.get(auth.COOKIE, "")
@@ -449,6 +449,15 @@ def robots():
     return Response("User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /api/\nDisallow: /auth/\nDisallow: /reset\nDisallow: /media/\n"
                     f"\nSitemap: {config.PUBLIC_URL}/sitemap.xml\n", media_type="text/plain",
                     headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/{name}.txt")
+def site_verification(name: str):
+    """A file a platform asked to find at the root of the site to prove we own it (PEAKCUT_VERIFY_FILES)."""
+    body = config.VERIFY_FILES.get(name + ".txt")
+    if body is None:
+        raise HTTPException(404, "Not Found")
+    return Response(body, media_type="text/plain")
 
 
 @app.get("/sitemap.xml")

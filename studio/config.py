@@ -176,6 +176,10 @@ ACCOUNTS = env("PEAKCUT_ACCOUNTS", "0") == "1"
 # Who may create an account (email or Google): a comma-separated list of email addresses, or "@domain.com" for a
 # whole domain. Empty: anyone may sign up. On a private server set it, or strangers can use your AI key.
 SIGNUP_EMAILS = tuple(s.strip().lower() for s in env("PEAKCUT_SIGNUP_EMAILS", "").split(",") if s.strip())
+# Site-ownership files a platform asks to find at the root of the site (TikTok, Google, ...):
+# "name.txt=what the file says" pairs separated by ";". Only plain .txt names; each is served at /name.txt.
+VERIFY_FILES = {k.strip(): v.strip() for k, _, v in (p.partition("=") for p in env("PEAKCUT_VERIFY_FILES", "").split(";"))
+                if re.fullmatch(r"[A-Za-z0-9_-]{1,100}\.txt", k.strip()) and v.strip()}
 # The two buttons along the top of the dashboard: the project's code, and where to follow its maker (feedback goes
 # there too). Set either to an empty value to hide that button, or point them at your own pages in a fork.
 REPO_URL = env("PEAKCUT_REPO_URL", "https://github.com/haziqahmedqasmi/peakcut").strip()
